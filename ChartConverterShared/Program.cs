@@ -9,11 +9,13 @@ namespace ChartPlayer
         [STAThread]
         static void Main(string[] args)
         {
-            using var host = new ChartConverterHost(1024, 720, isFullscreen: false);
-
             MonoGameLayout layout = new MonoGameLayout();
 
-            host.StartGame(layout);
+            using var window = new LayoutWindow("ChartConverter v0.1.13", 1024, 720, layout);
+
+            layout.RootUIElement = new MainInterface();
+
+            window.Run();
         }
     }
 }

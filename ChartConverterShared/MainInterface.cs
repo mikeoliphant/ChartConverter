@@ -8,14 +8,6 @@ namespace ChartConverter
 {
     public class MainInterface : VerticalStack
     {
-        public static UIColor PanelBackgroundColor = new UIColor(50, 55, 65);
-        public static UIColor PanelBackgroundColorDark = PanelBackgroundColor * 0.8f;
-        public static UIColor PanelBackgroundColorDarkest = PanelBackgroundColor * 0.5f;
-        public static UIColor PanelBackgroundColorLight = PanelBackgroundColor * 1.5f;
-        public static UIColor PanelBackgroundColorLightest = PanelBackgroundColor * 3.0f;
-        public static UIColor PanelForegroundColor = UIColor.Lerp(PanelBackgroundColor, UIColor.White, 0.75f);
-
-
         string saveFolder;
         string saveFile;
 
@@ -35,17 +27,12 @@ namespace ChartConverter
         bool convertRunning;
         string oneOffPath;
 
-        static MainInterface()
-        {
-            Layout.Current.DefaultForegroundColor = UIColor.White;
-        }
-
         public MainInterface()
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Stretch;
             Padding = new LayoutPadding(5);
-            BackgroundColor = UIColor.Black;
+            BackgroundColor = Layout.Current.Theme.Background;
 
             saveFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChartConverter");
             saveFile = Path.Combine(saveFolder, "Options.xml");
@@ -69,22 +56,26 @@ namespace ChartConverter
                 convertOptions.PsarcFolders.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014\dlc");
             }
 
-            TabPanel tabPanel = new TabPanel(PanelBackgroundColorDark, UIColor.White, Layout.Current.GetImage("TabPanelBackground"), Layout.Current.GetImage("TabForeground"), Layout.Current.GetImage("TabBackground"), 5, 5);
+            TabPanel tabPanel = new TabPanel()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            };
             Children.Add(tabPanel);
 
             tabPanel.AddTab("General", GeneralTab());
             tabPanel.AddTab("Psarc", PsarcTab());
             tabPanel.AddTab("RockBand", RockBandTab());
 
-            NinePatchWrapper bottomSection = new NinePatchWrapper(Layout.Current.DefaultOutlineNinePatch)
+            Dock convertDock = new Dock();
+
+            // Its content inset as the tab panel's
+            Frame bottomSection = new Frame(convertDock)
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Stretch
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ContentPadding = new LayoutPadding(8)
             };
             Children.Add(bottomSection);
-
-            Dock convertDock = new Dock();
-            bottomSection.Child = convertDock;
 
             convertStack = new VerticalStack()
             {

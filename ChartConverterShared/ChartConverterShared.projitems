@@ -9,7 +9,6 @@
     <Import_RootNamespace>PsarcConverterShared</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)ChartConverterHost.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ChartUtil.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ConvertOptions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)MainInterface.cs" />
