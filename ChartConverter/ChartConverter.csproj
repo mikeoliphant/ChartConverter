@@ -22,7 +22,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Dependencies\PsarcUtil\PsarcUtil\PsarcUtil.csproj" />
-		<ProjectReference Include="..\Dependencies\UILayout\UILayout.MonoGame.App\UILayout.MonoGame.App.csproj" />
+		<ProjectReference Include="..\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj" />
 	</ItemGroup>
 	<Import Project="..\ChartConverterShared\ChartConverterShared.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\OpenSongChart\SongFormat\SongFormat.projitems" Label="Shared" />

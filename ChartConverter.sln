@@ -13,9 +13,13 @@ Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "ChartConverterShared", "Cha
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChartConverter", "ChartConverter\ChartConverter.csproj", "{206A5643-0B91-46AB-AC79-744F4DFD47DD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.MonoGame.App", "Dependencies\UILayout\UILayout.MonoGame.App\UILayout.MonoGame.App.csproj", "{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}"
-EndProject
 Project("{D954291E-2A0B-460D-934E-DC6B0785DB48}") = "SongFormat", "Dependencies\OpenSongChart\SongFormat\SongFormat.shproj", "{595D9376-81D5-4163-9045-BD1D72A45B16}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.MonoGame", "Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj", "{8B4A5B8D-EA21-44F7-8954-C5A83024B376}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.Windowing", "Dependencies\UILayout\UILayout.Windowing\UILayout.Windowing.csproj", "{C0A3F35D-1D39-489D-87A0-A3FC515273CE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UILayout.ImageSheetProcessor", "Dependencies\UILayout\UILayout.ImageSheetProcessor\UILayout.ImageSheetProcessor.csproj", "{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -75,18 +79,42 @@ Global
 		{206A5643-0B91-46AB-AC79-744F4DFD47DD}.Release|x64.Build.0 = Release|Any CPU
 		{206A5643-0B91-46AB-AC79-744F4DFD47DD}.Release|x86.ActiveCfg = Release|Any CPU
 		{206A5643-0B91-46AB-AC79-744F4DFD47DD}.Release|x86.Build.0 = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|x64.ActiveCfg = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|x64.Build.0 = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Debug|x86.Build.0 = Debug|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|Any CPU.Build.0 = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|x64.ActiveCfg = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|x64.Build.0 = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|x86.ActiveCfg = Release|Any CPU
-		{F05802D8-6CBC-4F7F-82C1-CD8175C85CD8}.Release|x86.Build.0 = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|x64.Build.0 = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Debug|x86.Build.0 = Debug|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|x64.ActiveCfg = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|x64.Build.0 = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|x86.ActiveCfg = Release|Any CPU
+		{8B4A5B8D-EA21-44F7-8954-C5A83024B376}.Release|x86.Build.0 = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|x64.Build.0 = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Debug|x86.Build.0 = Debug|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|x64.ActiveCfg = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|x64.Build.0 = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|x86.ActiveCfg = Release|Any CPU
+		{C0A3F35D-1D39-489D-87A0-A3FC515273CE}.Release|x86.Build.0 = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|x64.Build.0 = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Debug|x86.Build.0 = Debug|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|x64.ActiveCfg = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|x64.Build.0 = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|x86.ActiveCfg = Release|Any CPU
+		{B8A63509-351D-4A2B-A7E0-1A41E1AE2AC6}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -99,9 +127,8 @@ Global
 		Dependencies\OpenSongChart\SongFormat\SongFormat.projitems*{206a5643-0b91-46ab-ac79-744f4dfd47dd}*SharedItemsImports = 5
 		Dependencies\OpenSongChart\SongFormat\SongFormat.projitems*{595d9376-81d5-4163-9045-bd1d72a45b16}*SharedItemsImports = 13
 		ChartConverterShared\ChartConverterShared.projitems*{eadcd423-38ce-4d03-82a4-eb8c40c54ace}*SharedItemsImports = 13
-		Dependencies\UILayout\UILayout.CrossPlatform\UILayout.CrossPlatform.projitems*{f05802d8-6cbc-4f7f-82c1-cd8175c85cd8}*SharedItemsImports = 5
-		Dependencies\UILayout\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{f05802d8-6cbc-4f7f-82c1-cd8175c85cd8}*SharedItemsImports = 5
-		Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.projitems*{f05802d8-6cbc-4f7f-82c1-cd8175c85cd8}*SharedItemsImports = 5
-		Dependencies\UILayout\UILayout\UILayout.projitems*{f05802d8-6cbc-4f7f-82c1-cd8175c85cd8}*SharedItemsImports = 5
+		Dependencies\UILayout\UILayout.DefaultTextures\UILayout.DefaultTextures.projitems*{8b4a5b8d-ea21-44f7-8954-c5a83024b376}*SharedItemsImports = 5
+		Dependencies\UILayout\UILayout.MonoGame.Shared\UILayout.MonoGame.Shared.projitems*{8b4a5b8d-ea21-44f7-8954-c5a83024b376}*SharedItemsImports = 5
+		Dependencies\UILayout\UILayout\UILayout.projitems*{8b4a5b8d-ea21-44f7-8954-c5a83024b376}*SharedItemsImports = 5
 	EndGlobalSection
 EndGlobal

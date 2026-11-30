@@ -17,10 +17,6 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
-    # UILayout's texture sheet isn't tracked: render it before building
-    - name: Render UILayout's textures
-      run: dotnet run --project Dependencies/UILayout/DefaultTexturesProcessor -c Release
-
     - name: Build
       run: dotnet build -c Release ChartConverter
 
