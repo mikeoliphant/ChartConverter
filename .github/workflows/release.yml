@@ -1,81 +1,158 @@
+# Makes a release, by hand (Actions > Release > Run workflow): builds ChartConverter's packages (package.yml: a zip for
+# Windows and a tarball for Linux) and creates a draft GitHub release on the tag v<version>, with the packages attached
+# and no notes. Write the notes and publish it on GitHub.
+#
+# The version is the project's (<Version> in ChartConverter/ChartConverter.csproj): set it and commit it before
+# running this. The tag input is optional; if given, it must be v<version>. A version with a suffix (0.1.0-beta.1)
+# makes a pre-release.
+#
+# The tag is made on the commit the workflow runs on, and pushed only once every platform is built, so a failed run
+# leaves nothing behind. A tag that already has a release (a draft or published) is refused: delete a draft on GitHub
+# to run again, so its notes aren't lost to a rerun. A tag without one (left by a deleted draft) is reused, and moved
+# to this commit if it's on another, so an unreleased version can be rebuilt from newer commits.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag: leave empty for v<project version>, or give it to check (v0.1.0)"
+        required: false
+
+# One release at a time
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  REQUESTED_TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
 
 jobs:
-  create_release:
-    name: Create release
+  # The version, the tag and the release checked before anything is built
+  check:
+    name: Check the version and the tag
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
-      upload_url: ${{steps.create_release.outputs.upload_url}}
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v3.3.0
-        with:
-          submodules: recursive
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      sha: ${{ steps.check.outputs.sha }}
+      new_tag: ${{ steps.check.outputs.new_tag }}
 
-      - name: Create release
-        id: create_release
-        uses: actions/create-release@v1
-        env:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        with:
-          draft: true
-          tag_name: ${{github.ref}}
-          release_name: Release ${{github.ref}}
-
-  build-windows:
-    name: Build Windows
-    needs: create_release
-    runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v3.3.0
+    - name: Checkout
+      uses: actions/checkout@v7
       with:
+        fetch-depth: 0
+        # The project imports OpenSongChart's shared items
         submodules: recursive
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
 
-    - name: Build
-      run: dotnet build -c Release ChartConverter
-
-    - name: Add Win-x64 Archive
-      working-directory: ${{github.workspace}}
+    - name: Check the version and the tag
+      id: check
       run: |
-        mkdir win-x64-build
-        move ChartConverter\bin\Release\net10.0 win-x64-build\ChartConverter
-        Compress-Archive -Path win-x64-build\* -Destination ChartConverterWindows.zip
-    
-    - name: Upload Release Asset
-      uses: actions/upload-release-asset@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ needs.create_release.outputs.upload_url }}
-        asset_path: ./ChartConverterWindows.zip
-        asset_name: ChartConverterWindows.zip
-        asset_content_type: application/zip
-        
-    - name: Publish Linux-x64
-      working-directory: ${{github.workspace}}
-      run: dotnet publish .\ChartConverter\ChartConverter.csproj --runtime linux-x64 -p:PublishSingleFile=true --self-contained true
+        version=$(dotnet msbuild ChartConverter/ChartConverter.csproj -nologo -getProperty:Version | tr -d '[:space:]')
+        if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+          echo "The project's version '$version' isn't like 0.1.0 (or 0.1.0-beta.1)."; exit 1
+        fi
 
-    - name: Add Linux-x64 Archive
-      working-directory: ${{github.workspace}}
+        tag="v$version"
+        if [ -n "$REQUESTED_TAG" ] && [ "$REQUESTED_TAG" != "$tag" ]; then
+          echo "The tag asked for is $REQUESTED_TAG, but the project's version makes it $tag."; exit 1
+        fi
+
+        # gh release view finds drafts too
+        if gh release view "$tag" --json isDraft > release.json 2> /dev/null; then
+          if [ "$(jq -r .isDraft release.json)" = "true" ]; then
+            echo "There's a draft release $tag. Delete it on GitHub, then run this again."
+          else
+            echo "$tag is already released: bump the project's version."
+          fi
+          exit 1
+        fi
+
+        rm release.json
+
+        # With no release on it, an existing tag is one a deleted draft left behind: it's reused, moved here if need be
+        sha=$(git rev-parse HEAD)
+        if existing=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
+          if [ "$existing" != "$sha" ]; then
+            echo "$tag is on $existing, with no release: it will be moved to this commit ($sha)."
+            new_tag=true
+          else
+            echo "$tag is already on this commit: reusing it."
+            new_tag=false
+          fi
+        else
+          echo "$tag is new: it will be made on $sha."
+          new_tag=true
+        fi
+
+        {
+          echo "version=$version"
+          echo "tag=$tag"
+          echo "sha=$sha"
+          echo "new_tag=$new_tag"
+        } >> "$GITHUB_OUTPUT"
+
+  # The packages, as Build makes them (package.yml), of the commit checked, with the version checked
+  package:
+    needs: check
+    uses: ./.github/workflows/package.yml
+    with:
+      version: ${{ needs.check.outputs.version }}
+      ref: ${{ needs.check.outputs.sha }}
+
+  release:
+    name: Release (${{ needs.check.outputs.tag }})
+    needs: [check, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      TAG: ${{ needs.check.outputs.tag }}
+      SHA: ${{ needs.check.outputs.sha }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Download the packages
+      uses: actions/download-artifact@v4
+      with:
+        pattern: package-*
+        path: packages
+        merge-multiple: true
+
+    - name: Push the tag
+      if: needs.check.outputs.new_tag == 'true'
       run: |
-        mkdir linux-x64-build
-        move ChartConverter\bin\Release\net10.0\linux-x64\publish linux-x64-build\ChartConverter
-        Compress-Archive -Path linux-x64-build\* -Destination ChartConverterLinux.zip
+        # Forced: a tag left by a deleted draft is moved (the check found no release on it)
+        git tag -f "$TAG" "$SHA"
 
-    - name: Upload Linux-x64 Asset
-      uses: actions/upload-release-asset@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ needs.create_release.outputs.upload_url }}
-        asset_path: ./ChartConverterLinux.zip
-        asset_name: ChartConverterLinux.zip
-        asset_content_type: application/zip
+        git push --force origin "refs/tags/$TAG"
+
+    - name: Create the draft release
+      run: |
+        flags=()
+        if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+
+        assets=(packages/ChartConverter-"$VERSION"-win-x64.zip packages/ChartConverter-"$VERSION"-linux-x64.tar.gz)
+        for f in "${assets[@]}"; do
+          [ -f "$f" ] || { echo "missing $f"; ls packages; exit 1; }
+        done
+
+        gh release create "$TAG" "${assets[@]}" \
+          --verify-tag --draft --title "ChartConverter $VERSION" --notes "" "${flags[@]}"

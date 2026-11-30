@@ -40,10 +40,11 @@ The following external dependencies must be installed:
 - libvorbis
 - libgdiplus (on non-Windows platforms)
 
-On Windows, extract the downladed .zip file and run "ChartConverter".
+On Windows, extract the downloaded .zip file and run "ChartConverter".
 
-On other platforms, you will likely have to make it executable first:
+On Linux, extract the downloaded .tar.gz file and run "ChartConverter":
 
 ```
-chmod u+x ChartConverter
+tar -xzf ChartConverter-<version>-linux-x64.tar.gz
+ChartConverter/ChartConverter
 ```

@@ -1,27 +1,21 @@
+# Builds ChartConverter's packages (Windows and Linux), attached to the run as artifacts. See package.yml.
 name: Build
 
 on:
-  [workflow_dispatch, push, pull_request]
-  
+  workflow_dispatch:
+  # Pull requests, and pushes to master only: a push to a pull request's branch runs once, as the pull request.
+  # Documentation-only changes run nothing.
+  pull_request:
+    paths-ignore: ['**.md']
+  push:
+    branches: [master]
+    paths-ignore: ['**.md']
+
+# One run per branch or pull request: a newer push cancels the run still going for the older one
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-windows:
-    name: Build Windows
-    runs-on: windows-latest
-    steps:
-    - uses: actions/checkout@v3.3.0
-      with:
-        submodules: recursive
-
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 10.0.x
-
-    - name: Build
-      run: dotnet build -c Release ChartConverter
-
-    - name: Create Archive
-      uses: actions/upload-artifact@v4
-      with:
-        name: ChartConverter
-        path: ${{github.workspace}}\ChartConverter\bin\Release\net10.0
+  package:
+    uses: ./.github/workflows/package.yml

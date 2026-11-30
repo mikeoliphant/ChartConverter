@@ -1,0 +1,106 @@
+# Builds ChartConverter's packages on each platform, called by the Build and Release workflows: a zip on Windows and
+# a tarball on Linux. Each platform is built on its own runner, so the Linux tarball keeps the executable's permissions.
+#
+# A package holds ChartConverter/, the application:
+#   Windows: the executable and its libraries, needing the .NET 10 Desktop Runtime (or newer)
+#   Linux:   self-contained (no .NET install needed). Not a single file: a single-file app has no assembly file, which
+#            is where UILayout reads the window's icon from
+#
+# The artifacts are package-<rid>: ChartConverter-<version>-win-x64.zip, ChartConverter-<version>-linux-x64.tar.gz.
+name: Package
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version (default: ChartConverter.csproj's)"
+        type: string
+        required: false
+      ref:
+        description: "The commit to build (default: the workflow's)"
+        type: string
+        required: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  package:
+    name: Package (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+            self_contained: false
+          # Ubuntu 22.04: the application then needs glibc 2.35 or newer
+          - rid: linux-x64
+            os: ubuntu-22.04
+            self_contained: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      SELF_CONTAINED: ${{ matrix.self_contained }}
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.ref }}
+        submodules: recursive
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Linux packages
+      if: runner.os == 'Linux'
+      # FreeType for the image processor's fonts
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libfreetype6
+
+    - name: Version
+      env:
+        REQUESTED_VERSION: ${{ inputs.version }}
+      run: |
+        version="$REQUESTED_VERSION"
+        if [ -z "$version" ]; then
+          version=$(dotnet msbuild ChartConverter/ChartConverter.csproj -nologo -getProperty:Version | tr -d '[:space:]')
+        fi
+
+        echo "Version $version"
+        echo "VERSION=$version" >> "$GITHUB_ENV"
+
+    - name: Application
+      run: |
+        dotnet publish ChartConverter/ChartConverter.csproj -c Release -r $RID --self-contained $SELF_CONTAINED \
+          -o stage/ChartConverter -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true
+
+    # A zip on Windows; a tarball on Linux, which keeps the executable's permissions (set here, to be sure)
+    - name: Archive
+      working-directory: stage
+      run: |
+        mkdir -p ../packages
+
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          7z a -tzip "../packages/ChartConverter-$VERSION-$RID.zip" .
+        else
+          chmod +x ChartConverter/ChartConverter
+
+          tar -czf "../packages/ChartConverter-$VERSION-$RID.tar.gz" --owner=0 --group=0 *
+        fi
+
+    - name: Upload
+      uses: actions/upload-artifact@v4
+      with:
+        name: package-${{ matrix.rid }}
+        path: packages/
+        if-no-files-found: error
