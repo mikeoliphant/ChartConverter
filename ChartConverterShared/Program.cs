@@ -11,7 +11,10 @@ namespace ChartPlayer
         {
             MonoGameLayout layout = new MonoGameLayout();
 
-            using var window = new LayoutWindow("ChartConverter v0.1.13", 1024, 720, layout);
+            // The version this was built as (<Version> in ChartConverter.csproj)
+            Version version = typeof(Program).Assembly.GetName().Version;
+
+            using var window = new LayoutWindow("ChartConverter v" + version.ToString(3), 1024, 720, layout);
 
             layout.RootUIElement = new MainInterface();
 
