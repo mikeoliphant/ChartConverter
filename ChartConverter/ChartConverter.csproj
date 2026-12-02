@@ -20,10 +20,10 @@
 	<ItemGroup>
 		<PackageReference Include="NAudio.Core" Version="2.2.1" />
 		<PackageReference Include="NVorbis" Version="0.10.5" />
+		<PackageReference Include="UILayout.MonoGame" Version="0.1.0" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Dependencies\PsarcUtil\PsarcUtil\PsarcUtil.csproj" />
-		<ProjectReference Include="..\Dependencies\UILayout\UILayout.MonoGame\UILayout.MonoGame.csproj" />
 	</ItemGroup>
 	<Import Project="..\ChartConverterShared\ChartConverterShared.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\OpenSongChart\SongFormat\SongFormat.projitems" Label="Shared" />
