@@ -1,12 +1,15 @@
-# Builds ChartConverter's packages on each platform, called by the Build and Release workflows: a zip on Windows and
-# a tarball on Linux. Each platform is built on its own runner, so the Linux tarball keeps the executable's permissions.
+# Builds ChartConverter's packages on each platform, called by the Build and Release workflows: a zip on Windows, a
+# tarball on Linux and, when asked for (macOS runners can take long to get), disk images on macOS. Each platform is built
+# on its own runner, so the Linux tarball keeps the executable's permissions.
 #
 # A package holds ChartConverter/, the application:
 #   Windows: the executable and its libraries, needing the .NET 10 Desktop Runtime (or newer)
 #   Linux:   self-contained (no .NET install needed). Not a single file: a single-file app has no assembly file, which
 #            is where UILayout reads the window's icon from
+#   macOS:   a disk image with ChartConverter.app, self-contained, for Apple Silicon and for Intel (mac-dmg.sh)
 #
-# The artifacts are package-<rid>: ChartConverter-<version>-win-x64.zip, ChartConverter-<version>-linux-x64.tar.gz.
+# The artifacts are package-<rid>: ChartConverter-<version>-win-x64.zip, ChartConverter-<version>-linux-x64.tar.gz; and
+# package-macos, with both ChartConverter-<version>-osx-<arm64 or x64>.dmg.
 name: Package
 
 on:
@@ -20,6 +23,10 @@ on:
         description: "The commit to build (default: the workflow's)"
         type: string
         required: false
+      macos:
+        description: "Build the macOS packages too"
+        type: boolean
+        default: false
 
 env:
   DOTNET_NOLOGO: true
@@ -95,5 +102,62 @@ jobs:
       uses: actions/upload-artifact@v7
       with:
         name: package-${{ matrix.rid }}
+        path: packages/
+        if-no-files-found: error
+
+  # One job for both architectures: a second one would have to wait for a runner too
+  macos:
+    name: Package (macOS)
+    if: inputs.macos
+    # Not macos-latest, which more often gets no runner in time
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.ref }}
+        submodules: recursive
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    - name: Version
+      env:
+        REQUESTED_VERSION: ${{ inputs.version }}
+      run: |
+        version="$REQUESTED_VERSION"
+        if [ -z "$version" ]; then
+          version=$(dotnet msbuild ChartConverter/ChartConverter.csproj -nologo -getProperty:Version | tr -d '[:space:]')
+        fi
+
+        echo "Version $version"
+        echo "VERSION=$version" >> "$GITHUB_ENV"
+
+    - name: Disk images
+      run: |
+        for rid in osx-arm64 osx-x64; do
+          bash .github/scripts/mac-dmg.sh $rid "$VERSION" "$PWD/packages/ChartConverter-$VERSION-$rid.dmg"
+        done
+
+    # The runner is Apple Silicon: the Intel one is only built
+    - name: Smoke test (Apple Silicon)
+      run: bash .github/scripts/mac-smoke-test.sh "$PWD/packages/ChartConverter-$VERSION-osx-arm64.dmg" "$RUNNER_TEMP/mac-app.png"
+
+    - name: Upload the screenshot
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: mac-screenshot
+        path: ${{ runner.temp }}/mac-app.png
+        if-no-files-found: ignore
+
+    - name: Upload
+      uses: actions/upload-artifact@v7
+      with:
+        name: package-macos
         path: packages/
         if-no-files-found: error

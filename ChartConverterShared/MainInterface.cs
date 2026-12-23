@@ -1,524 +1,491 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Threading.Tasks;
 using UILayout;
 
 namespace ChartConverter
 {
     public class MainInterface : VerticalStack
     {
-        string saveFolder;
-        string saveFile;
+        const float Spacing = 8;
 
-        ConvertOptions convertOptions;
+        const int MaxPathLength = 1024;
+        const int MaxProblemsShown = 8;
 
-        TextBlock songOutputText;
+        // Longer paths and messages are cut
+        const float ProblemWidth = 760;
 
-        VerticalStack convertStack;
-        TextBlock currentlyConverting;
-        int songsConverted;
-        TextBlock songsConvertedText;
-        TextButton convertButton;
-        TextToggleButton convertPsarcButton;
-        TextToggleButton convertRBButton;
+        readonly string saveFile;
+        readonly ConvertOptions convertOptions;
 
-        bool abortConversion;
-        bool convertRunning;
-        string oneOffPath;
+        ActionButton convertButton;
+        FittedTextBlock statusText;
+        FittedTextBlock detailText;
+        TextButton problemsButton;
+        TextBox outputPathBox;
+
+        // The one running, or the last one (null before the first)
+        SongConversion conversion;
+
+        // The question about closing while converting is open
+        bool askingToClose;
+
+        bool closeWhenStopped;
 
         public MainInterface()
         {
             HorizontalAlignment = EHorizontalAlignment.Stretch;
             VerticalAlignment = EVerticalAlignment.Stretch;
-            Padding = new LayoutPadding(5);
+            Padding = new LayoutPadding(12);
+            ChildSpacing = Spacing;
             BackgroundColor = Layout.Current.Theme.Background;
 
-            saveFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChartConverter");
+            string saveFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChartConverter");
             saveFile = Path.Combine(saveFolder, "Options.xml");
 
             try
             {
-                if (!Directory.Exists(saveFolder))
-                {
-                    Directory.CreateDirectory(saveFolder);
-                }
+                Directory.CreateDirectory(saveFolder);
 
                 convertOptions = ConvertOptions.Load(saveFile);
             }
             catch { }
 
-            if (convertOptions == null)
-            {
-                convertOptions = new ConvertOptions();
+            convertOptions ??= DefaultOptions();
 
-                convertOptions.PsarcFiles.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014\songs.psarc");
-                convertOptions.PsarcFolders.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014\dlc");
-            }
+            Children.Add(ConvertSection());
+            Children.Add(OutputSection());
 
-            TabPanel tabPanel = new TabPanel()
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch
-            };
+            TabPanel tabPanel = new TabPanel();
             Children.Add(tabPanel);
 
-            tabPanel.AddTab("General", GeneralTab());
-            tabPanel.AddTab("Psarc", PsarcTab());
-            tabPanel.AddTab("RockBand", RockBandTab());
+            tabPanel.AddTab("Rocksmith", RocksmithTab());
+            tabPanel.AddTab("Rock Band", RockBandTab());
 
-            Dock convertDock = new Dock();
-
-            // Its content inset as the tab panel's
-            Frame bottomSection = new Frame(convertDock)
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch,
-                VerticalAlignment = EVerticalAlignment.Stretch,
-                ContentPadding = new LayoutPadding(8)
-            };
-            Children.Add(bottomSection);
-
-            convertStack = new VerticalStack()
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 10,
-            };
-            convertDock.Children.Add(convertStack);
-
-            convertStack.Children.Add(new TextBlock("Conversion status:")
-            {
-                Padding = new LayoutPadding(0, 10)
-            });
-
-            songsConvertedText = new TextBlock("");
-            convertStack.Children.Add(songsConvertedText);
-
-            currentlyConverting = new TextBlock("") { Padding = new LayoutPadding(0, 3) };
-            convertStack.Children.Add(currentlyConverting);
-
-            HorizontalStack buttonStack = new HorizontalStack()
-            {
-                VerticalAlignment = EVerticalAlignment.Bottom,
-                ChildSpacing = 5
-            };
-            convertDock.Children.Add(buttonStack);
-
-            convertButton = new TextButton("Convert Files")
-            {
-                ClickAction = ConvertFiles
-            };
-
-            buttonStack.Children.Add(convertButton);
-
-            buttonStack.Children.Add(new TextBlock("Convert Psarc: ") { Padding = (20, 0, 0, 0), VerticalAlignment = EVerticalAlignment.Center });
-            buttonStack.Children.Add(convertPsarcButton = new TextToggleButton("Yes", "No")
-            {
-                PressAction = delegate
-                {
-                    convertOptions.ConvertPsarc = convertPsarcButton.IsPressed;
-                    SaveOptions();
-                }
-            });
-            
-            buttonStack.Children.Add(new TextBlock("Convert RockBand: ") { VerticalAlignment = EVerticalAlignment.Center } );
-            buttonStack.Children.Add(convertRBButton = new TextToggleButton("Yes", "No")
-            {
-                PressAction = delegate
-                {
-                    convertOptions.ConvertRockBand = convertRBButton.IsPressed;
-                    SaveOptions();
-                }
-            });
-
-            convertPsarcButton.SetPressed(convertOptions.ConvertPsarc);
-            convertRBButton.SetPressed(convertOptions.ConvertRockBand);
+            Update();
         }
 
-        UIElement GeneralTab()
+        /// <summary>The window can close: it was asked for, and the conversion it waited for has stopped.</summary>
+        public bool CloseWanted { get; private set; }
+
+        static ConvertOptions DefaultOptions()
         {
-            VerticalStack vStack = new VerticalStack()
+            ConvertOptions options = new ConvertOptions();
+
+            // Where Rocksmith usually is, if it's there
+            string rocksmithFolder = @"C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014";
+
+            string songsFile = Path.Combine(rocksmithFolder, "songs.psarc");
+            string dlcFolder = Path.Combine(rocksmithFolder, "dlc");
+
+            if (File.Exists(songsFile))
+                options.PsarcFiles.Add(songsFile);
+
+            if (Directory.Exists(dlcFolder))
+                options.PsarcFolders.Add(dlcFolder);
+
+            return options;
+        }
+
+        UIElement ConvertSection()
+        {
+            HorizontalStack stack = new HorizontalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 5
+                ChildSpacing = 12
             };
 
-            vStack.Children.Add(new TextBlock("Song Output Folder:")
+            stack.Children.Add(convertButton = new ActionButton("Convert", "Stop")
             {
-                Padding = new LayoutPadding(0, 10)
+                // The same width for both texts
+                DesiredWidth = 130,
+                // Room for both lines beside it, so nothing moves when the second one shows
+                DesiredHeight = Layout.Current.Theme.Font.TextHeight + Layout.Current.Theme.SmallFont.TextHeight + 12,
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ClickAction = ConvertClicked
             });
 
-            HorizontalStack pathStack = new HorizontalStack()
+            VerticalStack statusStack = new VerticalStack()
             {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center,
+                ChildSpacing = 4
+            };
+            stack.Children.Add(statusStack);
+
+            statusStack.Children.Add(statusText = new FittedTextBlock()
+            {
+                RequestTextWidth = false,
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            });
+
+            statusStack.Children.Add(detailText = new FittedTextBlock()
+            {
+                TextFont = Layout.Current.Theme.SmallFont,
+                TextColor = Layout.Current.Theme.MutedText,
+                RequestTextWidth = false,
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            });
+
+            stack.Children.Add(problemsButton = new TextButton("Show Problems")
+            {
+                Visible = false,
+                ClickAction = ShowProblems
+            });
+
+            stack.Children.Add(new TextButton("About")
+            {
+                ClickAction = delegate { Layout.Current.ShowPopup(new AboutDialog(), closeOnOutsideClick: false, dimBehind: true); }
+            });
+
+            return new Section(stack);
+        }
+
+        UIElement OutputSection()
+        {
+            HorizontalStack stack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
                 ChildSpacing = 10
             };
-            vStack.Children.Add(pathStack);
 
-            pathStack.Children.Add(songOutputText = new TextBlock(convertOptions.SongOutputPath)
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
+            stack.Children.Add(new TextBlock("Song output folder:") { VerticalAlignment = EVerticalAlignment.Center });
 
-            pathStack.Children.Add(new TextButton("Select")
-            {
-                ClickAction = SelectSongPath
-            });
-
-            return vStack;
-        }
-
-        UIElement PsarcTab()
-        {
-            VerticalStack vStack = new VerticalStack()
+            stack.Children.Add(outputPathBox = new TextBox(MaxPathLength)
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 5
-            };
+                VerticalAlignment = EVerticalAlignment.Center,
+                Prompt = "(none)",
+                EnterAction = SaveOptions
+            });
 
-            FolderFileList psarcFiles = new FolderFileList("Psarc Files:", convertOptions.PsarcFiles, Update, isFolder: false);
-            psarcFiles.SetFilter("Psarc Files", "psarc");
-            vStack.Children.Add(psarcFiles);
+            outputPathBox.SetText(convertOptions.SongOutputPath);
 
-            FolderFileList psarcFolders = new FolderFileList("Psarc Folders:", convertOptions.PsarcFolders, Update, isFolder: true);
-            vStack.Children.Add(psarcFolders);
-
-            TextButton oneShotButton = new TextButton("One Off")
+            stack.Children.Add(new ImageButton(Icons.Folder)
             {
-                ClickAction = delegate
-                {
-                    oneOffPath = Layout.Current.GetFolder(null);
+                ToolTip = "Select Folder",
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ClickAction = SelectOutputFolder
+            });
 
-                    if (!string.IsNullOrEmpty(oneOffPath))
-                    {
-                        ConvertFiles();
-                    }
-                }
-            };
-            vStack.Children.Add(oneShotButton);
+            stack.Children.Add(new TextButton("Open Folder")
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ClickAction = OpenOutputFolder
+            });
 
-            return vStack;
+            return new Section(stack);
+        }
+
+        UIElement RocksmithTab()
+        {
+            VerticalStack stack = TabStack();
+
+            stack.Children.Add(YesNoRow("Convert Rocksmith songs:", convertOptions.ConvertPsarc, isOn => convertOptions.ConvertPsarc = isOn));
+
+            stack.Children.Add(new PathList("Psarc files", convertOptions.PsarcFiles, "Psarc Files", "psarc", ListChanged));
+            stack.Children.Add(new PathList("Psarc folders", convertOptions.PsarcFolders, null, null, ListChanged));
+
+            stack.Children.Add(new TextButton("Convert One Folder")
+            {
+                ToolTip = "Convert the psarc files in a folder now, without adding it to the list",
+                ClickAction = ConvertOneFolder
+            });
+
+            return stack;
         }
 
         UIElement RockBandTab()
         {
-            VerticalStack vStack = new VerticalStack()
+            VerticalStack stack = TabStack();
+
+            stack.Children.Add(YesNoRow("Convert Rock Band songs:", convertOptions.ConvertRockBand, isOn => convertOptions.ConvertRockBand = isOn));
+
+            HorizontalStack copyRow = YesNoRow("Copy audio:", convertOptions.CopyRockBandAudio, isOn => convertOptions.CopyRockBandAudio = isOn);
+            copyRow.ToolTip = "No: the converted songs use the audio where it is now";
+            stack.Children.Add(copyRow);
+
+            stack.Children.Add(new PathList("Rock Band folders", convertOptions.RockBandFolders, null, null, ListChanged));
+
+            return stack;
+        }
+
+        static VerticalStack TabStack()
+        {
+            return new VerticalStack()
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 5
+                ChildSpacing = 16
             };
-
-            HorizontalStack copyStack = new HorizontalStack();
-            vStack.Children.Add(copyStack);
-
-            copyStack.Children.Add(new TextBlock("Copy RockBand Audio: ")
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
-
-            TextToggleButton copyRockBandButton = null;
-
-            copyStack.Children.Add(copyRockBandButton = new TextToggleButton("Yes", "No")
-            {
-                VerticalAlignment = EVerticalAlignment.Center,
-                PressAction = delegate
-                {
-                    convertOptions.CopyRockBandAudio = !convertOptions.CopyRockBandAudio;
-                    SaveOptions();
-                }                
-            });
-
-            copyRockBandButton.SetPressed(convertOptions.CopyRockBandAudio);
-
-            FolderFileList psarcFolders = new FolderFileList("RockBand Folders:", convertOptions.RockBandFolders, Update, isFolder: true);
-            vStack.Children.Add(psarcFolders);
-
-            return vStack;
         }
 
-
-        public void SaveOptions()
+        HorizontalStack YesNoRow(string label, bool isOn, Action<bool> setAction)
         {
-            convertOptions.Save(saveFile);
-        }
+            HorizontalStack row = new HorizontalStack() { ChildSpacing = 10 };
 
-        void SelectSongPath()
-        {
-            string newPath = Layout.Current.GetFolder(convertOptions.SongOutputPath);
+            row.Children.Add(new TextBlock(label) { VerticalAlignment = EVerticalAlignment.Center });
 
-            if (!string.IsNullOrEmpty(newPath))
+            TextToggleButton button = new TextToggleButton("Yes", "No");
+
+            button.SetPressed(isOn);
+
+            button.PressAction = delegate
             {
-                convertOptions.SongOutputPath = newPath;
-
-                songOutputText.Text = convertOptions.SongOutputPath;
-
-                UpdateContentLayout();
+                setAction(button.IsPressed);
 
                 SaveOptions();
+            };
+
+            row.Children.Add(button);
+
+            return row;
+        }
+
+        /// <summary>Saves the options, with the output folder as it's typed, entered or not.</summary>
+        public void SaveOptions()
+        {
+            convertOptions.SongOutputPath = OutputPath;
+
+            try
+            {
+                convertOptions.Save(saveFile);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Couldn't save the options: " + ex);
             }
         }
 
-        void Update()
+        // Without the quotes a path has when it's copied with Windows' "Copy as path"
+        string OutputPath => outputPathBox.GetText().Trim().Trim('"');
+
+        void ListChanged()
         {
             UpdateContentLayout();
+
             SaveOptions();
         }
 
-        HashSet<string> convertedPaths = new();
-
-        EConvertOption UpdateRocksmithConvert(string artistName, string songName, string songDir)
+        void SelectOutputFolder()
         {
-            if (convertedPaths.Contains(songDir))
-            {
-            }
+            string path = Layout.Current.GetFolder(Directory.Exists(OutputPath) ? OutputPath : null);
 
-            convertedPaths.Add(songDir);
+            if (string.IsNullOrEmpty(path))
+                return;
 
-            currentlyConverting.Text = artistName + " - " + songName;
+            outputPathBox.SetText(path);
 
-            songsConverted++;
-            songsConvertedText.Text = songsConverted + " Songs";
-
-            convertStack.UpdateContentLayout();
-
-            if (abortConversion)
-            {
-                abortConversion = false;
-
-                return EConvertOption.Abort;
-            }
-
-            return EConvertOption.Continue;
+            SaveOptions();
         }
 
-        bool UpdateRockBandConvert(string text)
+        void OpenOutputFolder()
         {
-            currentlyConverting.Text = text;
-
-            songsConverted++;
-            songsConvertedText.Text = songsConverted + " Songs";
-
-            convertStack.UpdateContentLayout();
-
-            if (abortConversion)
-            {
-                abortConversion = false;
-
-                return false;
-            }
-
-            return true;
+            if (Directory.Exists(OutputPath))
+                SystemOpen.Open(OutputPath);
+            else
+                Layout.Current.ShowContinuePopup((OutputPath.Length == 0) ? "Select a song output folder first." : "The song output folder doesn't exist yet.");
         }
 
-        void ConvertFiles()
+        bool IsConverting => (conversion != null) && conversion.IsRunning;
+
+        // What has to be done before converting, or null
+        string WhatsMissing()
         {
-            if (string.IsNullOrEmpty(convertOptions.SongOutputPath))
+            if (OutputPath.Length == 0)
+                return "Select a song output folder first";
+
+            bool haveRocksmith = convertOptions.ConvertPsarc && (convertOptions.PsarcFiles.Count + convertOptions.PsarcFolders.Count > 0);
+            bool haveRockBand = convertOptions.ConvertRockBand && (convertOptions.RockBandFolders.Count > 0);
+
+            return (haveRocksmith || haveRockBand) ? null : "Nothing to convert: add songs below, and switch on converting them";
+        }
+
+        void ConvertClicked()
+        {
+            if (IsConverting)
             {
-                Layout.Current.ShowContinuePopup("Please select a song output path.");
+                conversion.Stop();
 
                 return;
             }
 
-            if (convertRunning)
-            {
-                abortConversion = true;
-            }
-            else
-            {
-                convertRunning = true;
+            string missing = WhatsMissing();
 
-                convertButton.Text = "Abort Conversion";
+            if (missing != null)
+            {
+                Layout.Current.ShowContinuePopup(missing + ".");
+
+                return;
+            }
+
+            SaveOptions();
+
+            StartConversion(new SongConversion(convertOptions));
+        }
+
+        void ConvertOneFolder()
+        {
+            if (IsConverting)
+            {
+                Layout.Current.ShowContinuePopup("Wait for the conversion to finish, or stop it first.");
+
+                return;
+            }
+
+            if (OutputPath.Length == 0)
+            {
+                Layout.Current.ShowContinuePopup("Select a song output folder first.");
+
+                return;
+            }
+
+            string folder = Layout.Current.GetFolder(null);
+
+            if (string.IsNullOrEmpty(folder))
+                return;
+
+            SaveOptions();
+
+            StartConversion(new SongConversion(convertOptions, folder));
+        }
+
+        void StartConversion(SongConversion newConversion)
+        {
+            conversion = newConversion;
+
+            conversion.Start();
+        }
+
+        /// <summary>Shows how the conversion is going. Called every frame.</summary>
+        public void Update()
+        {
+            // Read first: what it did is complete once it isn't running
+            bool isConverting = IsConverting;
+
+            string missing = isConverting ? null : WhatsMissing();
+
+            convertButton.State = isConverting ? EActionState.Running : ((missing == null) ? EActionState.Ready : EActionState.Unavailable);
+
+            UpdateStatus(isConverting, missing);
+
+            bool haveProblems = (conversion != null) && (conversion.ProblemCount > 0);
+
+            bool haveDetail = detailText.Text.Length > 0;
+
+            if ((problemsButton.Visible != haveProblems) || (detailText.Visible != haveDetail))
+            {
+                problemsButton.Visible = haveProblems;
+                detailText.Visible = haveDetail;
+
                 UpdateContentLayout();
+            }
 
-                Task.Run(() =>
+            if (closeWhenStopped && !isConverting)
+                CloseWanted = true;
+        }
+
+        void UpdateStatus(bool isConverting, string missing)
+        {
+            UITheme theme = Layout.Current.Theme;
+
+            if (conversion == null)
+            {
+                statusText.Text = missing ?? "Ready to convert";
+                detailText.Text = "";
+
+                return;
+            }
+
+            string counts = Count(conversion.SongCount, "song");
+
+            int numProblems = conversion.ProblemCount;
+
+            if (numProblems > 0)
+                counts += ", " + Count(numProblems, "problem");
+
+            string state = isConverting ? (conversion.StopRequested ? "Stopping after this song" : "Converting") :
+                (conversion.StopRequested ? "Stopped" : "Finished");
+
+            statusText.Text = state + ": " + counts;
+            statusText.TextColor = (numProblems > 0) ? theme.Warning : theme.Text;
+
+            detailText.Text = isConverting ? conversion.CurrentSong : (missing ?? "");
+        }
+
+        static string Count(int count, string what)
+        {
+            return count + " " + what + ((count == 1) ? "" : "s");
+        }
+
+        void ShowProblems()
+        {
+            UITheme theme = Layout.Current.Theme;
+
+            VerticalStack stack = new VerticalStack() { ChildSpacing = 10 };
+
+            foreach (var problem in conversion.GetProblems(MaxProblemsShown))
+            {
+                VerticalStack problemStack = new VerticalStack() { ChildSpacing = 2 };
+                stack.Children.Add(problemStack);
+
+                problemStack.Children.Add(new FittedTextBlock()
                 {
-                    DoConvert();
+                    Text = problem.What,
+                    TextFont = theme.SmallFont,
+                    CutPosition = ETextCutPosition.Start,
+                    DesiredWidth = ProblemWidth
+                });
 
-                    oneOffPath = null;
-
-                    convertRunning = false;
-                    convertButton.Text = "Convert Files";
-
-                    currentlyConverting.Text = "Finished";
-
-                    convertStack.UpdateContentLayout();
-
-                    convertButton.UpdateContentLayout();
+                problemStack.Children.Add(new FittedTextBlock()
+                {
+                    // An exception's message can have several lines
+                    Text = problem.Reason.ReplaceLineEndings(" "),
+                    TextFont = theme.SmallFont,
+                    TextColor = theme.MutedText,
+                    DesiredWidth = ProblemWidth
                 });
             }
+
+            int numMore = conversion.ProblemCount - stack.Children.Count;
+
+            if (numMore > 0)
+                stack.Children.Add(new TextBlock("and " + numMore + " more") { TextFont = theme.SmallFont, TextColor = theme.MutedText });
+
+            Layout.Current.ShowPopup(new InputDialog(stack, new DialogInput { Text = "Close", CloseOnInput = true, IsPrimary = true, IsCancel = true }),
+                closeOnOutsideClick: false, dimBehind: true);
         }
 
-        void DoConvert()
+        /// <summary>
+        /// Whether the window can close now. While converting it asks first; <see cref="CloseWanted"/> then says when.
+        /// </summary>
+        public bool CanClose()
         {
-            convertedPaths.Clear();
+            if (!IsConverting)
+                return true;
 
-            songsConverted = 0;
-
-            if (convertOptions.ConvertPsarc)
-            {
-                if (!ConvertPsarc())
-                    return;
-            }
-
-            if (convertOptions.ConvertRockBand)
-            {
-                ConvertRockBand();
-            }
-        }
-
-        bool ConvertPsarc()
-        {
-            PsarcExporter exporter = new(convertOptions.SongOutputPath)
-            {
-                OverwriteAudio = false,
-                OverwriteData = true,
-                UpdateAction = UpdateRocksmithConvert
-            };
-
-            if (!string.IsNullOrEmpty(oneOffPath))
-            {
-                try
-                {
-                    exporter.ConvertFolder(oneOffPath);
-                }
-                catch { }
-
+            // Asked already
+            if (askingToClose || closeWhenStopped)
                 return false;
-            }
 
-            foreach (string file in convertOptions.PsarcFiles)
-            {
-                try
+            askingToClose = true;
+
+            Layout.Current.ShowPopup(new InputDialog(new TextBlock("Songs are still being converted."),
+                new DialogInput
                 {
-                    if (!exporter.ConvertPsarc(file))
+                    Text = "Stop and Close",
+                    Action = delegate
                     {
-                        return false;
-                    }
-                }
-                catch { }
-            }
+                        askingToClose = false;
+                        closeWhenStopped = true;
 
-            foreach (string folder in convertOptions.PsarcFolders)
-            {
-                try
-                {
-                    if (!exporter.ConvertFolder(folder))
-                        return false;
-                }
-                catch { }
-            }
+                        conversion.Stop();
+                    },
+                    CloseOnInput = true,
+                    IsPrimary = true
+                },
+                new DialogInput { Text = "Keep Converting", Action = delegate { askingToClose = false; }, CloseOnInput = true, IsCancel = true }),
+                closeOnOutsideClick: false, dimBehind: true);
 
-            return true;
-        }
-
-        bool ConvertRockBand()
-        {
-            if (!string.IsNullOrEmpty(oneOffPath))
-                return false;
-
-            var converter = new RockBandConverter(convertOptions.SongOutputPath, convertOptions.CopyRockBandAudio);
-            converter.UpdateAction = UpdateRockBandConvert;
-
-            foreach (string folder in convertOptions.RockBandFolders)
-            {
-                try
-                {
-                    if (!converter.ConvertAll(folder))
-                        return false;
-                }
-                catch { }
-            }
-
-            return true;
-        }
-    }
-
-    class FolderFileList : VerticalStack
-    {
-        List<string> itemList = null;
-        VerticalStack itemStack = new VerticalStack();
-        Action updateAction;
-        bool isFolder = false;
-        string filterName = null;
-        string filterWildcard = null;
-
-        public FolderFileList(string name, List<string> folderList, Action updateAction, bool isFolder)
-        {
-            this.itemList = folderList;
-            this.updateAction = updateAction;
-            this.isFolder = isFolder;
-
-            ChildSpacing = 5;
-
-            Children.Add(new TextBlock(name)
-            {
-                Padding = new LayoutPadding(0, 10)
-            });
-
-            Children.Add(itemStack = new VerticalStack()
-            {
-                ChildSpacing = 5
-            });
-
-            Children.Add(new TextButton("Add " + (isFolder ? "Folder" : "File"))
-            {
-                ClickAction = Add
-            });
-
-            UpdateSources();
-        }
-
-        public void SetFilter(string filterName, string filterWildcard)
-        {
-            this.filterName = filterName;
-            this.filterWildcard = filterWildcard;
-        }
-
-        void Add()
-        {
-            string newPath = isFolder ? Layout.Current.GetFolder(null) : Layout.Current.GetFile(null, filterName, filterWildcard);
-
-            if (!string.IsNullOrEmpty(newPath) && !itemList.Contains(newPath))
-            {
-                itemList.Add(newPath);
-
-                UpdateSources();
-
-                if (updateAction != null)
-                    updateAction();
-            }
-        }
-
-        void Delete(string path)
-        {
-            itemList.Remove(path);
-
-            UpdateSources();
-
-            if (updateAction != null)
-                updateAction();
-        }
-
-        void UpdateSources()
-        {
-            itemStack.Children.Clear();
-
-            foreach (string item in itemList)
-            {
-                HorizontalStack stack = new HorizontalStack()
-                {
-                    ChildSpacing = 10
-                };
-                itemStack.Children.Add(stack);
-
-                stack.Children.Add(new TextBlock(item)
-                {
-                    VerticalAlignment = EVerticalAlignment.Center
-                });
-
-                stack.Children.Add(new TextButton("X")
-                {
-                    TextColor = UIColor.Lerp(UIColor.Red, UIColor.Black, 0.5f),
-                    ClickAction = delegate { Delete(item); },
-                });
-            }
+            return false;
         }
     }
 }

@@ -19,6 +19,8 @@ namespace ChartConverter
     public class PsarcExporter
     {
         public Func<string, string, string, EConvertOption> UpdateAction { get; set; }
+        /// <summary>Called for what couldn't be converted: what it was, and why. The rest is still converted.</summary>
+        public Action<string, Exception> ErrorAction { get; set; }
         public bool OverwriteAudio { get; set; } = false;
         public bool OverwriteData { get; set; } = true;
 
@@ -66,11 +68,13 @@ namespace ChartConverter
             this.destPath = destPath;
         }
 
+        /// <summary>Converts the psarc files in a folder and those in it. False if it was aborted.</summary>
         public bool ConvertFolder(string path)
         {
             foreach (string folder in Directory.GetDirectories(path))
             {
-                ConvertFolder(folder);
+                if (!ConvertFolder(folder))
+                    return false;
             }
 
             foreach (string psarcPath in Directory.GetFiles(path, "*.psarc"))
@@ -80,7 +84,10 @@ namespace ChartConverter
                     if (!ConvertPsarc(psarcPath))
                         return false;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    ErrorAction?.Invoke(psarcPath, ex);
+                }
             }
 
             return true;
@@ -195,7 +202,7 @@ namespace ChartConverter
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("Error: " + ex.ToString());
+                        ErrorAction?.Invoke(songData.ArtistName + " - " + songData.SongName + " (" + partName + ")", ex);
                     }
                 }
 
@@ -211,35 +218,59 @@ namespace ChartConverter
 
                 try
                 {
-                    using (Stream outputStream = File.Create(Path.Combine(songDir, "albumart.png")))
-                    {
-                        PsarcConverter.WriteAlbumArtToStream(decoder, songEntry, outputStream);
-                    }
+                    using MemoryStream artStream = new MemoryStream();
+
+                    PsarcConverter.WriteAlbumArtToStream(decoder, songEntry, artStream);
+
+                    // Some songs have none
+                    if (artStream.Length > 0)
+                        File.WriteAllBytes(Path.Combine(songDir, "albumart.png"), artStream.ToArray());
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine("Error createing album art: " + ex.ToString());
+                    ErrorAction?.Invoke(songData.ArtistName + " - " + songData.SongName + " (album art)", ex);
                 }
 
                 string audioFile = Path.Combine(songDir, "song.ogg");
 
-                if (OverwriteAudio || !File.Exists(audioFile))
+                // An empty one is from a conversion that failed
+                if (OverwriteAudio || !File.Exists(audioFile) || (new FileInfo(audioFile).Length == 0))
                 {
                     try
                     {
-                        using (Stream outputStream = File.Create(audioFile))
-                        {
-                            PsarcConverter.WriteOggToStream(songsDecoder, songEntry, outputStream);
-                        }
+                        WriteAudio(songsDecoder, songEntry, audioFile);
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine("Failed to create audio [" + audioFile + "] - " + ex.ToString());
+                        ErrorAction?.Invoke(songData.ArtistName + " - " + songData.SongName + " (audio)", ex);
                     }
                 }
             }
 
             return true;
+        }
+
+        // Written beside it and then moved, so there is never a part of one, which later conversions would leave as it is
+        static void WriteAudio(PsarcDecoder songsDecoder, PsarcSongEntry songEntry, string audioFile)
+        {
+            string tempFile = audioFile + ".tmp";
+
+            try
+            {
+                using (Stream outputStream = File.Create(tempFile))
+                {
+                    PsarcConverter.WriteOggToStream(songsDecoder, songEntry, outputStream);
+                }
+
+                if (new FileInfo(tempFile).Length == 0)
+                    throw new InvalidDataException("No audio was found");
+
+                File.Move(tempFile, audioFile, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(tempFile);
+            }
         }
     }
 }

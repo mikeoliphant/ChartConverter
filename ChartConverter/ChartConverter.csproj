@@ -15,12 +15,11 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<None Remove="Icon.ico" />
-		<None Remove="Icon.bmp" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="NAudio.Core" Version="2.2.1" />
 		<PackageReference Include="NVorbis" Version="0.10.5" />
-		<PackageReference Include="UILayout.MonoGame" Version="0.1.0" />
+		<PackageReference Include="UILayout.OpenGL" Version="0.2.0-preview.2" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Dependencies\PsarcUtil\PsarcUtil\PsarcUtil.csproj" />

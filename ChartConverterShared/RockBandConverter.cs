@@ -34,6 +34,9 @@ namespace ChartConverter
     {
         public Func<string, bool> UpdateAction { get; set; }
 
+        /// <summary>Called for a song that couldn't be converted: its folder, and why. The rest are still converted.</summary>
+        public Action<string, Exception> ErrorAction { get; set; }
+
         string destPath;
         bool copyAudio;
 
@@ -1040,9 +1043,12 @@ namespace ChartConverter
 
             string albumPath = Path.Combine(songDir, "albumart.png");
 
-            if (!File.Exists(albumPath))
+            string songAlbumPath = Path.Combine(songFolder, "album.png");
+
+            // Not every song has one
+            if (!File.Exists(albumPath) && File.Exists(songAlbumPath))
             {
-                File.Copy(Path.Combine(songFolder, "album.png"), albumPath);
+                File.Copy(songAlbumPath, albumPath);
             }
 
             using (FileStream stream = File.Create(Path.Combine(songDir, "song.json")))
@@ -1092,7 +1098,7 @@ namespace ChartConverter
                 }
                 catch (Exception ex)
                 {
-
+                    ErrorAction?.Invoke(path, ex);
                 }
             }
 

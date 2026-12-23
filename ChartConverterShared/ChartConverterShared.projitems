@@ -11,7 +11,12 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ChartUtil.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ConvertOptions.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AboutDialog.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ActionButton.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)MainInterface.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PathList.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SongConversion.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SystemOpen.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Midi\ChannelAfterTouchEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Midi\ControlChangeEvent.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Midi\KeySignatureEvent.cs" />

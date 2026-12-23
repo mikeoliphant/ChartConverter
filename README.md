@@ -48,3 +48,5 @@ On Linux, extract the downloaded .tar.gz file and run "ChartConverter":
 tar -xzf ChartConverter-<version>-linux-x64.tar.gz
 ChartConverter/ChartConverter
 ```
+
+On a Mac, open the downloaded .dmg file (osx-arm64 for Apple Silicon, osx-x64 for Intel) and drag ChartConverter to Applications. It isn't signed with an Apple Developer ID, so macOS blocks it the first time: allow it in System Settings, under "Privacy & Security".

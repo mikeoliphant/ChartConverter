@@ -61,14 +61,10 @@ namespace ChartConverter
                     Console.SetOut(TextWriter.Null);
 
                     songsDecoder.WriteOgg(songEntry.SongKey, outputStream, bankEntry);
-
-                    Console.SetOut(consoleOut);
                 }
-                catch (Exception ex)
+                finally
                 {
                     Console.SetOut(consoleOut);
-
-                    Console.WriteLine("Failed to create audio: " + ex.ToString());
                 }
             }
         }

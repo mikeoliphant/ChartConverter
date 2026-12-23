@@ -1,8 +1,14 @@
-# Builds ChartConverter's packages (Windows and Linux), attached to the run as artifacts. See package.yml.
+# Builds ChartConverter's packages (Windows and Linux, and macOS if checked when run by hand), attached to the run as
+# artifacts. See package.yml.
 name: Build
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "macOS too"
+        type: boolean
+        default: false
   # Pull requests, and pushes to master only: a push to a pull request's branch runs once, as the pull request.
   # Documentation-only changes run nothing.
   pull_request:
@@ -19,3 +25,5 @@ concurrency:
 jobs:
   package:
     uses: ./.github/workflows/package.yml
+    with:
+      macos: ${{ inputs.macos == true }}

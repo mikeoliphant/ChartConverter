@@ -1,5 +1,5 @@
 # Makes a release, by hand (Actions > Release > Run workflow): builds ChartConverter's packages (package.yml: a zip for
-# Windows and a tarball for Linux) and creates a draft GitHub release on the tag v<version>, with the packages attached
+# Windows, a tarball for Linux and disk images for macOS) and creates a draft GitHub release on the tag v<version>, with the packages attached
 # and no notes. Write the notes and publish it on GitHub.
 #
 # The version is the project's (<Version> in ChartConverter/ChartConverter.csproj): set it and commit it before
@@ -112,6 +112,7 @@ jobs:
     with:
       version: ${{ needs.check.outputs.version }}
       ref: ${{ needs.check.outputs.sha }}
+      macos: true
 
   release:
     name: Release (${{ needs.check.outputs.tag }})
@@ -149,7 +150,8 @@ jobs:
         flags=()
         if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
 
-        assets=(packages/ChartConverter-"$VERSION"-win-x64.zip packages/ChartConverter-"$VERSION"-linux-x64.tar.gz)
+        assets=(packages/ChartConverter-"$VERSION"-win-x64.zip packages/ChartConverter-"$VERSION"-linux-x64.tar.gz
+          packages/ChartConverter-"$VERSION"-osx-arm64.dmg packages/ChartConverter-"$VERSION"-osx-x64.dmg)
         for f in "${assets[@]}"; do
           [ -f "$f" ] || { echo "missing $f"; ls packages; exit 1; }
         done
