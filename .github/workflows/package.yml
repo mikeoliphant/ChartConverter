@@ -79,6 +79,19 @@ jobs:
         echo "Version $version"
         echo "VERSION=$version" >> "$GITHUB_ENV"
 
+    # AudioDsp's native libraries (its C API, a baseline build and an AVX2 one), which its C# project, built with the
+    # application, copies next to AudioDsp.dll. Until the AudioDsp package has RealFFT.
+    - name: AudioDsp
+      run: |
+        cmake -S Dependencies/AudioDsp -B Dependencies/AudioDsp/build -DCMAKE_BUILD_TYPE=Release
+        cmake --build Dependencies/AudioDsp/build --config Release --parallel
+
+        # One of the two patterns never matches (Windows or Linux), so don't let ls's exit code (with pipefail) decide
+        shopt -s nullglob
+        libs=(Dependencies/AudioDsp/build/bin/Release/audiodsp-capi*.dll Dependencies/AudioDsp/build/bin/libaudiodsp-capi*.so)
+        (( ${#libs[@]} )) || { echo "no AudioDsp native libraries"; exit 1; }
+        printf '%s\n' "${libs[@]}"
+
     - name: Application
       run: |
         dotnet publish ChartConverter/ChartConverter.csproj -c Release -r $RID --self-contained $SELF_CONTAINED \

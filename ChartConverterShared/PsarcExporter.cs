@@ -176,6 +176,9 @@ namespace ChartConverter
 
                         if (part.HasValue)
                         {
+                            // The psarc has none: it's for playing the part with other audio (AudioSync)
+                            part.Value.Part.SongStem = songData.GetPart(part.Value.Part.InstrumentName)?.SongStem;
+
                             songData.AddOrReplacePart(part.Value.Part);
 
                             List<SongSection> partSections = new List<SongSection>();

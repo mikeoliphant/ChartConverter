@@ -17,12 +17,15 @@
 		<None Remove="Icon.ico" />
 	</ItemGroup>
 	<ItemGroup>
+		<PackageReference Include="AudioDecode" Version="0.1.0" />
 		<PackageReference Include="NAudio.Core" Version="2.2.1" />
 		<PackageReference Include="NVorbis" Version="0.10.5" />
 		<PackageReference Include="UILayout.OpenGL" Version="0.2.0-preview.2" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Dependencies\PsarcUtil\PsarcUtil\PsarcUtil.csproj" />
+		<!-- Its native libraries come from its CMake build, Dependencies/AudioDsp/build (CI builds it first) -->
+		<ProjectReference Include="..\Dependencies\AudioDsp\CSharp\AudioDsp\AudioDsp.csproj" />
 	</ItemGroup>
 	<Import Project="..\ChartConverterShared\ChartConverterShared.projitems" Label="Shared" />
 	<Import Project="..\Dependencies\OpenSongChart\SongFormat\SongFormat.projitems" Label="Shared" />

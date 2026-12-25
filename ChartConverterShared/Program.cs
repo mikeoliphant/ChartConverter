@@ -10,6 +10,14 @@ namespace ChartPlayer
         [STAThread]
         static void Main(string[] args)
         {
+            // Without a window
+            if ((args.Length > 0) && ((args[0] == "--sync-audio") || (args[0] == "--sync-report")))
+            {
+                SyncAudio(args);
+
+                return;
+            }
+
             ConverterLayout layout = new ConverterLayout();
 
             // The version this was built as (<Version> in ChartConverter.csproj)
@@ -40,6 +48,28 @@ namespace ChartPlayer
             window.Run();
 
             mainInterface.SaveOptions();
+        }
+
+        // Lines up songs' Rocksmith and Rock Band audio. --sync-report only writes the report; --sync-audio changes the songs too.
+        static void SyncAudio(string[] args)
+        {
+            if (args.Length != 3)
+            {
+                Console.WriteLine("Usage: ChartConverter --sync-audio|--sync-report <song output folder> <report.csv>");
+
+                Environment.ExitCode = 1;
+
+                return;
+            }
+
+            AudioSync sync = new()
+            {
+                SaveToSongs = args[0] == "--sync-audio",
+                ProgressAction = (song, numDone, numSongs) =>
+                    Console.WriteLine(numDone + "/" + numSongs + " " + song.Status + ": " + song.ArtistName + " - " + song.SongName)
+            };
+
+            AudioSync.WriteCsv(args[2], sync.Run(args[1]));
         }
     }
 

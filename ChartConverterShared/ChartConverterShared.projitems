@@ -9,6 +9,8 @@
     <Import_RootNamespace>PsarcConverterShared</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)AudioAligner.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)AudioSync.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ChartUtil.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ConvertOptions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AboutDialog.cs" />

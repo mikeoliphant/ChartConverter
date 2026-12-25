@@ -364,7 +364,7 @@ namespace ChartConverter
                             {
                                 isDrums = true;
 
-                                songData.AddOrReplacePart(new SongInstrumentPart
+                                AddOrReplacePart(songData, new SongInstrumentPart
                                 {
                                     InstrumentName = "drums",
                                     InstrumentType = ESongInstrumentType.Drums,
@@ -382,7 +382,7 @@ namespace ChartConverter
                             {
                                 isVocals = true;
 
-                                songData.AddOrReplacePart(new SongInstrumentPart
+                                AddOrReplacePart(songData, new SongInstrumentPart
                                 {
                                     InstrumentName = "rbvocals",
                                     InstrumentType = ESongInstrumentType.Vocals,
@@ -402,7 +402,7 @@ namespace ChartConverter
                             {
                                 isBass = true;
 
-                                songData.AddOrReplacePart(new SongInstrumentPart
+                                AddOrReplacePart(songData, new SongInstrumentPart
                                 {
                                     InstrumentName = "rbbass",
                                     InstrumentType = ESongInstrumentType.BassGuitar,
@@ -417,7 +417,7 @@ namespace ChartConverter
                             {
                                 isKeys = true;
 
-                                songData.AddOrReplacePart(new SongInstrumentPart
+                                AddOrReplacePart(songData, new SongInstrumentPart
                                 {
                                     InstrumentName = "keys",
                                     InstrumentType = ESongInstrumentType.Keys,
@@ -1075,6 +1075,21 @@ namespace ChartConverter
             }
 
             return true;
+        }
+
+        // Keeps how its audio lines up with the song's main audio (AudioSync), if it's the same audio
+        static void AddOrReplacePart(SongData songData, SongInstrumentPart part)
+        {
+            SongInstrumentPart oldPart = songData.GetPart(part.InstrumentName);
+
+            if ((oldPart != null) && (oldPart.SongAudio == part.SongAudio))
+            {
+                part.AudioTimeOffset = oldPart.AudioTimeOffset;
+                part.AudioTimeScale = oldPart.AudioTimeScale;
+                part.AudioCentsOffset = oldPart.AudioCentsOffset;
+            }
+
+            songData.AddOrReplacePart(part);
         }
 
         string CheckStemPattern(string baseFolder, string stemPath)
